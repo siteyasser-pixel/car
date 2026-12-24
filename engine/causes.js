@@ -868,6 +868,47 @@ export const CAUSES = [
     ],
   },
 
+  {
+    id: 'ev_drive_unit_fault',
+    name: 'Hybrid/EV drive unit or reduction gearbox fault',
+    category: 'Hybrid & EV',
+    appliesTo: ['hybrid', 'electric'],
+    summary: 'The electric drive unit, reduction gearbox or its cooling may have a fault.',
+    explanation:
+      'The motor, reduction gear and inverter work as one sealed drive unit; a bearing, oil or control fault makes it whine, jerk or refuse to engage Drive, and often turns on the hybrid/EV warning.',
+    safety: 'inspect',
+    safetyNote:
+      'If the drive unit makes grinding noises or refuses to stay in Drive, drive gently and avoid fast roads; these units need a trained hybrid/EV technician.',
+    weights: {
+      transmission: 2.5,
+      trans_whine: 4.5,
+      trans_no_shift: 3.5,
+      trans_slip: 3,
+      trans_hard_shift: 2,
+      noise_whine: 3.5,
+      noise_grinding: 2,
+      noise_rattle: 1.5,
+      light_ev: 2.5,
+      vibration: 1.5,
+      cruise: 1.5,
+      accel: 1,
+    },
+    checks: [
+      {
+        title: 'Note exactly what the drive unit does',
+        how: 'Write down whether the car whines in all gears, jerks when selecting Drive or Reverse, or shows a message on the display. Do not keep repeating the gear selection.',
+      },
+      {
+        title: 'Check for fluid leaks under the centre of the car',
+        how: 'After parking, look for oil or coolant drips under the middle of the car. Never open the orange high-voltage cables or the drive-unit cover.',
+      },
+    ],
+    askMechanic: [
+      'What fault codes are stored in the hybrid/EV drive unit controller?',
+      'Is the noise from the reduction gearbox bearings or the electric motor?',
+    ],
+  },
+
   // ------------------------------------------------------------- brakes
   {
     id: 'brake_pads_worn',
@@ -1173,7 +1214,7 @@ export const CAUSES = [
     id: 'low_or_burnt_transmission_fluid',
     name: 'Low or burnt transmission fluid',
     category: 'Transmission',
-    appliesTo: ['petrol', 'diesel', 'hybrid', 'electric'],
+    appliesTo: ['petrol', 'diesel', 'hybrid'],
     summary: 'The automatic gearbox may be low on fluid or the fluid is burnt.',
     explanation:
       'Low or degraded automatic transmission fluid causes slipping, delayed engagement and harsh shifts; a burnt smell and dark colour show the gearbox has been overheating.',
@@ -1211,7 +1252,7 @@ export const CAUSES = [
     id: 'automatic_transmission_fault',
     name: 'Automatic gearbox control or internal fault',
     category: 'Transmission',
-    appliesTo: ['petrol', 'diesel', 'hybrid', 'electric'],
+    appliesTo: ['petrol', 'diesel', 'hybrid'],
     summary: 'The automatic gearbox has an internal, solenoid or control-unit fault.',
     explanation:
       'Worn clutch packs, failing solenoids or a transmission control-unit fault cause harsh shifts, refusal to shift, limp mode or a transmission warning light.',

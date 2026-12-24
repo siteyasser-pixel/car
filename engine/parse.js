@@ -316,7 +316,7 @@ const RULES = [
   },
   {
     tag: 'obs_only_low_speed',
-    re: /\bonly (at )?low speeds?\b|\bunder \d+ ?(km/h|mph)\b/i,
+    re: /\bonly (at )?low speeds?\b|\bunder \d+ ?(km\/h|mph)\b/i,
   },
   {
     tag: 'obs_only_when_cold',
