@@ -347,7 +347,12 @@ function buildResults({ vehicle, tags, answeredIds, uncertain, forceNote, fallba
   const { ranked, fallback: usedFallback } = rankCandidates(tags, vehicle.engineType);
   const fallbackUsed = Boolean(fallback || usedFallback);
 
-  const topThree = ranked.slice(0, 3);
+  // Weak incidental matches (for example a generic warning-light tag worth 1
+  // point) are not real candidates; only show causes with a meaningful score,
+  // keeping the best one when everything is below the threshold.
+  let displayed = ranked.filter((entry) => entry.score >= 2.5).slice(0, 3);
+  if (displayed.length === 0 && ranked.length > 0) displayed = ranked.slice(0, 1);
+  const topThree = displayed;
   const topScore = topThree.length > 0 ? topThree[0].score : 0;
   const tagSet = new Set(tags);
 
@@ -574,18 +579,7 @@ export function analyze(rawInput) {
     return followUpResponse(QUESTION_BY_ID.get('main_symptom'), answeredIds);
   }
 
-  // 2. Warning light reported without which light: ask which light.
-  if (
-    primaryPresent &&
-    tagSet.has('warning_light') &&
-    !LIGHT_IDS.some((id) => tagSet.has(id)) &&
-    canAsk
-  ) {
-    const whichLight = findQuestion('missing', tagSet, answeredIds);
-    if (whichLight) return followUpResponse(whichLight, answeredIds);
-  }
-
-  // 3. Rank and decide whether one answer is clear.
+  // 2. Rank and decide whether one answer is clear.
   const { ranked, fallback } = rankCandidates(tags, vehicle.engineType);
   const uncertain = isUncertain(ranked);
 
@@ -594,18 +588,19 @@ export function analyze(rawInput) {
     return buildResults({ vehicle, tags, answeredIds, uncertain: false, fallback, noPrimary: false });
   }
 
-  // 4. Ask the most useful missing detail / refinement question.
+  // 3. Ask the most useful qualifier (essential detail such as which noise,
+  // which warning light, manual/automatic), then a refinement question.
   if (primaryPresent && canAsk) {
-    const missingQuestion = findQuestion('missing', tagSet, answeredIds);
-    if (missingQuestion) return followUpResponse(missingQuestion, answeredIds);
+    const qualifierQuestion = findQuestion('qualifier', tagSet, answeredIds);
+    if (qualifierQuestion) return followUpResponse(qualifierQuestion, answeredIds);
     const refineQuestion = findQuestion('refine', tagSet, answeredIds);
     if (refineQuestion) return followUpResponse(refineQuestion, answeredIds);
   }
 
-  // 5. Out of questions (or user skipped): return best-effort results.
+  // 4. Out of questions (or user skipped): return best-effort results.
   let forceNote;
   if (!primaryPresent) {
-    forceNote = forceNote; // no primary symptom: handled by noPrimary note
+    forceNote = undefined; // no primary symptom: handled by the noPrimary note
   } else if (forceResults) {
     forceNote =
       'Results were requested without answering every follow-up question. Treat them as an early, limited assessment.';

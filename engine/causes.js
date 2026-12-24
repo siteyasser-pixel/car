@@ -252,8 +252,8 @@ export const CAUSES = [
     weights: {
       starting: 2,
       start_cranks_slow: 4.5,
-      start_no_crank: 2,
-      lights_dim: 4.5,
+      start_no_crank: 1.5,
+      lights_dim: 5,
       light_battery: 6,
       stalling: 2,
       warning_light: 1,
@@ -286,8 +286,7 @@ export const CAUSES = [
     safety: 'inspect',
     weights: {
       starting: 2.5,
-      start_no_crank: 5,
-      lights_dim: 1,
+      start_no_crank: 4,
       light_battery: 1,
       cold_start: 1,
     },
@@ -315,11 +314,10 @@ export const CAUSES = [
       'A worn ignition switch, a flat key-fob transponder battery or a faulty immobiliser ring can block starting and light up the security symbol.',
     safety: 'inspect',
     weights: {
-      starting: 3,
-      start_no_crank: 4,
+      starting: 1.5,
+      start_no_crank: 2.5,
       light_security: 7,
       warning_light: 1,
-      lights_dim: 1.5,
     },
     checks: [
       {
@@ -502,7 +500,7 @@ export const CAUSES = [
       'A heavily blocked DPF can force limp mode and damage the turbo. Avoid motorways until a workshop checks the soot loading.',
     weights: {
       low_power_uphill: 4,
-      limp_mode: 4.5,
+      limp_mode: 5.5,
       smoke_black: 4,
       light_check_engine: 3,
       light_glow_plug: 1.5,
