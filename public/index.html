@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yasser Boulmeltout — Free Car Diagnostic Assistant</title>
+  <meta name="description" content="Yasser Boulmeltout is a free automotive diagnostic assistant. Enter your car's brand, model, year, engine and symptoms to see ranked likely causes, safety advice, safe checks and questions for your mechanic. Built-in database, printable report, no paid services.">
+  <meta name="theme-color" content="#0b2545">
+  <meta property="og:title" content="Yasser Boulmeltout — Free Car Diagnostic Assistant">
+  <meta property="og:description" content="Describe your car and its symptoms. Get ranked likely causes, a safety verdict, safe checks and mechanic questions. Free, private, printable.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+
+  <header class="site-header print-hide">
+    <div class="wrap header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="30" height="30" role="presentation" focusable="false">
+            <path d="M5 20l2.5-7A3.5 3.5 0 0 1 10.8 11h10.4a3.5 3.5 0 0 1 3.3 2L27 20" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/>
+            <rect x="4" y="19" width="24" height="6" rx="2.6" fill="#3a86c8"/>
+            <circle cx="10" cy="25.5" r="2.6" fill="#ffffff"/>
+            <circle cx="22" cy="25.5" r="2.6" fill="#ffffff"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <p class="brand-name">Yasser Boulmeltout</p>
+          <p class="brand-sub">Automotive Diagnostic Assistant</p>
+        </div>
+      </div>
+      <span class="header-pill">Free · No account · Built-in database</span>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="intro print-hide" aria-labelledby="intro-title">
+      <h1 id="intro-title">Find out what your car is trying to tell you.</h1>
+      <p class="intro-lead">Enter your car's details and describe the symptoms. Yasser Boulmeltout compares them against a built-in diagnostic database to rank the most likely causes and tell you whether to stop driving or get the car inspected.</p>
+      <ol class="steps" aria-label="How it works">
+        <li class="step">
+          <span class="step-num" aria-hidden="true">1</span>
+          <strong>Describe your car</strong>
+          <span>Brand, model, year and engine type.</span>
+        </li>
+        <li class="step">
+          <span class="step-num" aria-hidden="true">2</span>
+          <strong>Describe the problem</strong>
+          <span>Tap symptoms or write what you notice.</span>
+        </li>
+        <li class="step">
+          <span class="step-num" aria-hidden="true">3</span>
+          <strong>Get a report</strong>
+          <span>Ranked causes, safety advice, checks and print.</span>
+        </li>
+      </ol>
+      <p class="urgent-note"><strong>Urgent signs:</strong> if you smell fuel or burning, see heavy smoke, or the red oil-pressure or temperature warning is on, stop in a safe place and switch the engine off before using this tool.</p>
+    </section>
+
+    <form id="diagnose-form" class="card form-card print-hide" novalidate aria-labelledby="form-title">
+      <h2 id="form-title" class="form-title">Diagnose your car</h2>
+
+      <fieldset class="form-section" aria-describedby="vehicle-hint">
+        <legend><span class="legend-num">1</span> Your car</legend>
+        <p id="vehicle-hint" class="muted small">All fields except the engine detail are required.</p>
+        <div class="field-grid">
+          <div class="field">
+            <label for="brand">Brand</label>
+            <input id="brand" name="brand" type="text" autocomplete="off" maxlength="60" placeholder="e.g. Toyota" required>
+          </div>
+          <div class="field">
+            <label for="model">Model</label>
+            <input id="model" name="model" type="text" autocomplete="off" maxlength="60" placeholder="e.g. Corolla" required>
+          </div>
+          <div class="field">
+            <label for="year">Year</label>
+            <input id="year" name="year" type="number" inputmode="numeric" min="1950" max="2026" step="1" placeholder="e.g. 2015" required>
+          </div>
+          <div class="field">
+            <label for="engine-type">Engine type</label>
+            <select id="engine-type" name="engineType" required>
+              <option value="" selected disabled>Select engine type</option>
+            </select>
+          </div>
+          <div class="field field-wide">
+            <label for="engine-detail">Engine detail <span class="optional">(optional)</span></label>
+            <input id="engine-detail" name="engineDetail" type="text" autocomplete="off" maxlength="60" placeholder="e.g. 1.6 petrol, 2.0 TDI, 1.5 hybrid">
+            <p class="hint">Examples: engine size, turbo, diesel badge, hybrid.</p>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section" aria-describedby="symptoms-hint">
+        <legend><span class="legend-num">2</span> Symptoms</legend>
+        <p id="symptoms-hint" class="muted small">Select every symptom you notice. You can also describe it in your own words — if there isn't enough to go on, we'll ask a follow-up question instead of guessing.</p>
+        <div class="chip-group-label" id="symptom-label">What do you notice?</div>
+        <div id="symptom-chips" class="chips chip-grid" role="group" aria-labelledby="symptom-label"></div>
+
+        <div class="field description-field">
+          <label for="description">Describe the symptoms in your own words <span class="optional">(optional)</span></label>
+          <textarea id="description" name="description" rows="3" maxlength="2000" placeholder="e.g. Metal grinding when I brake, gets worse going downhill"></textarea>
+          <p class="hint">More detail like sounds, smells and when it happens helps narrow the cause.</p>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section" aria-describedby="context-hint">
+        <legend><span class="legend-num">3</span> When and where <span class="optional">(optional)</span></legend>
+        <p id="context-hint" class="muted small">These details sharpen the ranking if you know them.</p>
+        <div class="chip-group-label" id="context-label">When does it happen?</div>
+        <div id="context-chips" class="chips" role="group" aria-labelledby="context-label"></div>
+        <div class="chip-group-label" id="light-label">Any warning lights on the dashboard?</div>
+        <div id="light-chips" class="chips" role="group" aria-labelledby="light-label"></div>
+      </fieldset>
+
+      <div id="form-error" class="alert alert-error" role="alert" hidden></div>
+
+      <div class="form-actions">
+        <button type="submit" id="diagnose-btn" class="btn btn-primary btn-lg" disabled>
+          <span class="btn-label">Diagnose</span>
+        </button>
+        <button type="reset" id="reset-btn" class="btn btn-ghost">Clear form</button>
+      </div>
+      <p id="options-status" class="muted small" role="status">Loading diagnostic options…</p>
+    </form>
+
+    <section id="followup" class="card followup-card print-hide" hidden aria-labelledby="followup-prompt">
+      <p class="eyebrow">Follow-up question <span id="followup-progress" class="progress-note"></span></p>
+      <h2 id="followup-prompt" tabindex="-1"></h2>
+      <p id="followup-help" class="muted"></p>
+      <div id="followup-options" class="chips" role="group" aria-labelledby="followup-prompt"></div>
+      <div id="followup-error" class="alert alert-error" role="alert" hidden></div>
+      <div class="form-actions">
+        <button type="button" id="followup-submit" class="btn btn-primary">Continue</button>
+        <button type="button" id="followup-skip" class="btn btn-outline">Skip &amp; show best guess</button>
+        <button type="button" id="followup-restart" class="btn btn-ghost">Start over</button>
+      </div>
+      <p class="muted small followup-note">Answers are only used in your browser session to narrow the causes from the built-in database. Nothing is saved.</p>
+    </section>
+
+    <div id="loading" class="loading card" hidden role="status" aria-live="polite">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>Checking the built-in diagnostic database…</span>
+    </div>
+
+    <section id="report" class="report card" hidden tabindex="-1" aria-labelledby="report-title"></section>
+  </main>
+
+  <footer class="site-footer print-hide">
+    <div class="wrap footer-inner">
+      <p class="footer-brand"><strong>Yasser Boulmeltout</strong> — free automotive diagnostic assistant.</p>
+      <p class="small">Runs on a built-in symptom and cause database with free tools. No paid APIs, no subscriptions and no account needed. Guidance only — always confirm with a qualified mechanic.</p>
+    </div>
+  </footer>
+
+  <noscript>
+    <div class="wrap noscript-note">
+      <p>Yasser Boulmeltout needs JavaScript enabled in your browser to run the diagnosis and build the printable report.</p>
+    </div>
+  </noscript>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
