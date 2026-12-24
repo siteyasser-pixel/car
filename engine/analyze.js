@@ -192,9 +192,19 @@ export function normalizeInput(input) {
   const vehicle = normalizeVehicle(input.vehicle);
   const description = typeof input.description === 'string' ? input.description.slice(0, 2000) : '';
 
-  const symptomIds = asStringArray(input.symptoms).filter((s) => PRIMARY_SET.has(s));
-  const contextIds = asStringArray(input.contexts).filter((s) => CONTEXT_SET.has(s));
-  const lightIds = asStringArray(input.lights).filter((s) => LIGHT_SET.has(s));
+  const requestedSymptoms = asStringArray(input.symptoms);
+  const requestedContexts = asStringArray(input.contexts);
+  const requestedLights = asStringArray(input.lights);
+  const invalidFields = [];
+  if (requestedSymptoms.some((s) => !PRIMARY_SET.has(s))) invalidFields.push('symptoms');
+  if (requestedContexts.some((s) => !CONTEXT_SET.has(s))) invalidFields.push('contexts');
+  if (requestedLights.some((s) => !LIGHT_SET.has(s))) invalidFields.push('lights');
+  if (invalidFields.length > 0) {
+    throw new DiagnosticError(`Unrecognised selection: ${invalidFields.join(', ')}.`, invalidFields);
+  }
+  const symptomIds = requestedSymptoms;
+  const contextIds = requestedContexts;
+  const lightIds = requestedLights;
 
   const tagSet = new Set();
   for (const id of [...symptomIds, ...contextIds, ...lightIds]) tagSet.add(id);
@@ -209,10 +219,14 @@ export function normalizeInput(input) {
   for (const answer of answers) {
     if (!answer || typeof answer !== 'object') continue;
     const question = QUESTION_BY_ID.get(answer.questionId);
-    if (!question) continue;
+    if (!question) {
+      throw new DiagnosticError('That follow-up question is not recognised.', ['answers']);
+    }
     const chosenIds = asStringArray(answer.optionIds);
     const chosen = question.options.filter((option) => chosenIds.includes(option.id));
-    if (chosenIds.length > 0 && chosen.length === 0) continue; // unknown option: ignore
+    if (chosenIds.length > 0 && chosen.length === 0) {
+      throw new DiagnosticError('Some follow-up answers are not recognised.', ['answers']);
+    }
     answeredIds.add(question.id);
     // The main-symptom answer itself records which primary symptoms were chosen
     // (so picking "noise" then overriding it is handled by replacing earlier answers below).
