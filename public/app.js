@@ -691,7 +691,8 @@
 
     reportEl.querySelectorAll('.meter-fill[data-pct]').forEach((fill) => {
       const pct = Math.max(0, Math.min(100, Number(fill.dataset.pct) || 0));
-      fill.style.width = `${pct}%`;
+      const step = Math.round(pct / 5) * 5;
+      fill.classList.add(`meter-w-${step}`);
     });
 
     form.hidden = true;
