@@ -31,14 +31,6 @@ for (const relative of jsFiles) {
     fail(`missing source file: ${relative}`);
     continue;
   }
-  if (relative.startsWith('public/')) {
-    // Browser script: parse as a classic script.
-    const result = spawnSync(process.execPath, ['--input-type=commonjs', '--check'], {
-      input: '',
-      encoding: 'utf8',
-    });
-    void result;
-  }
   const check = spawnSync(process.execPath, ['--check', target], { encoding: 'utf8' });
   if (check.status !== 0) {
     fail(`syntax error in ${relative}: ${(check.stderr || '').split('\n').slice(0, 4).join(' | ')}`);
@@ -99,8 +91,14 @@ for (const ref of ['styles.css', 'app.js', 'favicon.svg']) {
   if (!html.includes(ref)) fail(`index.html does not reference ${ref}`);
 }
 if (!/<meta[^>]+viewport/i.test(html)) fail('index.html is missing a responsive viewport meta tag');
-if (!html.includes('Print report')) fail('index.html is missing the print report button');
+if (!/id="report"/.test(html)) fail('index.html is missing the report section');
 const appJs = await readFile(path.join(publicDir, 'app.js'), 'utf8');
+if (!appJs.includes('Print report') || !appJs.includes('data-action="print"') || !appJs.includes('window.print()')) {
+  fail('app.js does not render a working print report button');
+}
+if (!appJs.includes('/api/diagnose') || !appJs.includes('/api/meta')) {
+  fail('app.js is not wired to the diagnostic API');
+}
 if (/https?:\/\//.test(appJs) && !appJs.includes('localhost')) {
   // The app must not call paid or third-party APIs from the browser.
   const external = appJs.match(/https?:\/\/[^\s'"`]+/g) || [];
