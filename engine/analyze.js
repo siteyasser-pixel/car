@@ -567,6 +567,9 @@ function withAnsweredMainSymptom(input) {
  * information is not yet enough) or a completed diagnostic report.
  */
 export function analyze(rawInput) {
+  if (!rawInput || typeof rawInput !== 'object' || Array.isArray(rawInput)) {
+    throw new DiagnosticError('A diagnosis request body is required.');
+  }
   const input = withAnsweredMainSymptom(rawInput);
   const { vehicle, tags, primarySymptoms, answeredIds, forceResults } = normalizeInput(input);
   const answeredCount = answeredIds.size;

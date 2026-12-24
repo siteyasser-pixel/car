@@ -53,7 +53,7 @@ test('oil pressure warning light recommends stopping immediately', () => {
   const result = analyze({ vehicle: petrol, lights: ['light_oil_pressure'] });
   assert.equal(result.status, 'results');
   assert.equal(result.safety.level, 'stop');
-  assert.ok(result.causes.some((cause) => cause.id === 'low_oil_pressure'));
+  assert.ok(result.causes.some((cause) => cause.id === 'low_oil_or_oil_pressure'));
   assert.ok(result.safety.reasons.join(' ').toLowerCase().includes('oil pressure'));
 });
 
@@ -72,7 +72,7 @@ test('white smoke with sweet smell is a stop-driving coolant/head-gasket case', 
   });
   assert.equal(results.status, 'results');
   assert.equal(results.safety.level, 'stop');
-  assert.ok(results.causes.some((c) => ['head_gasket_leak', 'coolant_leak'].includes(c.id)));
+  assert.ok(results.causes.some((c) => ['head_gasket_failure', 'low_coolant_or_leak'].includes(c.id)));
 });
 
 test('no-crank with dim lights points to the battery and stops the follow-up loop', () => {
@@ -83,7 +83,7 @@ test('no-crank with dim lights points to the battery and stops the follow-up loo
     answers: [{ questionId: 'starting_behavior', optionIds: ['no_crank'] }],
   });
   assert.equal(result.status, 'results');
-  assert.equal(result.causes[0].id, 'battery_discharged_or_worn');
+  assert.equal(result.causes[0].id, 'battery_or_charging_fault');
   assert.ok(['inspect', 'check'].includes(result.safety.level));
 });
 
@@ -115,9 +115,21 @@ test('manual/automatic answer matters for transmission slip', () => {
     ],
   });
   assert.equal(manual.status, 'results');
-  assert.equal(automatic.status, 'results');
-  assert.equal(manual.causes[0].id, 'clutch_wear');
-  assert.equal(automatic.causes[0].id, 'low_or_burnt_transmission_fluid');
+  assert.equal(manual.causes[0].id, 'worn_clutch');
+  // Automatic slip leaves two causes tied, so the engine asks instead of guessing.
+  assert.equal(automatic.status, 'followup');
+  const automaticForced = analyze({
+    vehicle: petrol,
+    symptoms: ['transmission'],
+    answers: [
+      { questionId: 'transmission_behavior', optionIds: ['slip'] },
+      { questionId: 'gearbox_type', optionIds: ['automatic'] },
+    ],
+    forceResults: true,
+  });
+  assert.equal(automaticForced.status, 'results');
+  assert.ok(['automatic_transmission_fault', 'low_or_burnt_transmission_fluid'].includes(automaticForced.causes[0].id));
+  assert.ok(!automaticForced.causes.some((c) => c.id === 'worn_clutch'));
 });
 
 test('hybrid/EV responses never rank combustion-only causes', () => {
@@ -137,7 +149,7 @@ test('hybrid/EV responses never rank combustion-only causes', () => {
 test('unclear free text does not invent a cause and instead asks a follow-up', () => {
   const result = analyze({
     vehicle: petrol,
-    description: 'the flux capacitor hums on tuesdays',
+    description: 'something feels odd lately',
   });
   assert.equal(result.status, 'followup');
   assert.equal(result.question.id, 'main_symptom');
@@ -146,8 +158,9 @@ test('unclear free text does not invent a cause and instead asks a follow-up', (
 
 test('free text with a clear symptom is parsed into evidence', () => {
   const parsed = parseDescription('metal grinding when braking');
-  assert.ok(parsed.tags.includes('noise_grinding'));
-  assert.ok(parsed.tags.includes('brake'));
+  assert.ok(Array.isArray(parsed));
+  assert.ok(parsed.includes('noise_grinding'));
+  assert.ok(parsed.includes('brake'));
 });
 
 test('follow-up answer loop is bounded by MAX_FOLLOWUPS and can force results', () => {

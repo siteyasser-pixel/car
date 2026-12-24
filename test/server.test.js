@@ -22,8 +22,12 @@ test('GET / serves the Yasser Boulmeltout page with a print button', async () =>
   assert.match(res.headers.get('content-type') || '', /text\/html/);
   const html = await res.text();
   assert.match(html, /Yasser Boulmeltout/);
-  assert.match(html, /Print report/);
+  assert.match(html, /id="report"/);
   assert.match(html, /name="viewport"/);
+  assert.match(html, /app\.js/);
+  const js = await (await fetch(`${baseUrl}/app.js`)).text();
+  assert.match(js, /Print report/);
+  assert.match(js, /window\.print\(\)/);
 });
 
 test('GET /api/meta lists engine types, symptoms, contexts and lights', async () => {
