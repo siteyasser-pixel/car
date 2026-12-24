@@ -23,6 +23,7 @@ const CONTEXT_SET = new Set(CONTEXT_IDS);
 const LIGHT_SET = new Set(LIGHT_IDS);
 const ENGINE_LABELS = Object.fromEntries(ENGINE_TYPES.map((e) => [e.id, e.label]));
 const ENGINE_ID_SET = new Set(ENGINE_IDS);
+const BLOCKED_OPTION_IDS = new Set(['other', 'unsure', 'none', 'not_sure']);
 
 export const DISCLAIMER =
   'This report is general guidance from a built-in rule-based database, not a substitute for a hands-on inspection by a qualified mechanic.';
@@ -203,6 +204,7 @@ export function normalizeInput(input) {
   if ([...tagSet].some((t) => LIGHT_SET.has(t))) tagSet.add('warning_light');
 
   const answeredIds = new Set();
+  const implicitSymptoms = new Set();
   const answers = Array.isArray(input.answers) ? input.answers.slice(0, 20) : [];
   for (const answer of answers) {
     if (!answer || typeof answer !== 'object') continue;
@@ -212,12 +214,18 @@ export function normalizeInput(input) {
     const chosen = question.options.filter((option) => chosenIds.includes(option.id));
     if (chosenIds.length > 0 && chosen.length === 0) continue; // unknown option: ignore
     answeredIds.add(question.id);
+    // The main-symptom answer itself records which primary symptoms were chosen
+    // (so picking "noise" then overriding it is handled by replacing earlier answers below).
     for (const option of chosen) {
+      if (question.id === 'main_symptom' && PRIMARY_SET.has(option.id)) {
+        implicitSymptoms.add(option.id);
+      }
       for (const tag of option.tags || []) {
         if (PRIMARY_SET.has(tag) || DETAIL_IDS.includes(tag) || LIGHT_SET.has(tag)) tagSet.add(tag);
       }
     }
   }
+  for (const id of implicitSymptoms) tagSet.add(id);
   // Adding a light via a follow-up answer also implies the warning-light symptom.
   if ([...tagSet].some((t) => LIGHT_SET.has(t))) tagSet.add('warning_light');
 
@@ -228,10 +236,16 @@ export function normalizeInput(input) {
     ...DETAIL_IDS,
   ].filter((tag) => tagSet.has(tag));
 
+  // Remember which symptoms were present (primary symptom tags) even when a
+  // follow-up answer such as "not sure" adds no further tags. Used to route
+  // the next question, and to recognise when a user explicitly said "other".
+  const primarySymptoms = PRIMARY_SYMPTOM_IDS.filter((id) => tagSet.has(id));
+
   return {
     vehicle,
     description,
     tags: orderedTags,
+    primarySymptoms,
     answeredIds,
     forceResults: input.forceResults === true,
   };
@@ -306,34 +320,42 @@ function matchesRule(rule, tags) {
   return true;
 }
 
+/**
+ * Finds the next question of a phase for the current evidence. `symptoms` of a
+ * question is the set of primary symptoms it helps with; `contexts` optionally
+ * limits questions to particular situations (for example only in traffic).
+ */
 function findQuestion(phase, tags, answeredIds) {
   for (const question of QUESTIONS) {
     if (question.phase !== phase) continue;
     if (answeredIds.has(question.id)) continue;
+    if (question.id === 'main_symptom') continue;
     if (!question.symptoms.some((s) => tags.has(s))) continue;
-    if (question.missing.some((t) => tags.has(t))) continue;
+    if ((question.missing || []).some((t) => tags.has(t))) continue;
+    if ((question.contexts || []).length > 0 && !question.contexts.some((c) => tags.has(c))) continue;
+    if ((question.lights || []).length > 0 && !question.lights.some((l) => tags.has(l))) continue;
     return question;
   }
   return null;
 }
 
-function safetyFor(level, causes) {
+function safetyFor(level) {
   return SAFETY_LEVELS[level] || SAFETY_LEVELS.check;
 }
 
 function buildResults({ vehicle, tags, answeredIds, uncertain, forceNote, fallback, noPrimary }) {
-  const consideredTags = tags.filter((t) => !t.startsWith('light_') || true);
-  const { ranked, fallback: usedFallback } = rankCandidates(consideredTags, vehicle.engineType);
+  const { ranked, fallback: usedFallback } = rankCandidates(tags, vehicle.engineType);
   const fallbackUsed = Boolean(fallback || usedFallback);
 
   const topThree = ranked.slice(0, 3);
   const topScore = topThree.length > 0 ? topThree[0].score : 0;
+  const tagSet = new Set(tags);
 
   // ---- overall safety verdict ------------------------------------------
   const safetyContribs = [];
   let level = 'check';
   for (const rule of RED_FLAG_RULES) {
-    if (!matchesRule(rule, tags)) continue;
+    if (!matchesRule(rule, tagSet)) continue;
     safetyContribs.push({ level: rule.level, text: rule.reason });
     if (SAFETY_RANK[rule.level] > SAFETY_RANK[level]) level = rule.level;
   }
@@ -358,7 +380,7 @@ function buildResults({ vehicle, tags, answeredIds, uncertain, forceNote, fallba
         : 'The causes that match your symptoms recommend a professional inspection before the problem gets worse.',
     );
   }
-  const safety = safetyFor(level, topThree);
+  const safety = safetyFor(level);
 
   // ---- ranked causes -----------------------------------------------------
   const causes = topThree.map((entry, index) => {
@@ -393,7 +415,7 @@ function buildResults({ vehicle, tags, answeredIds, uncertain, forceNote, fallba
       matchPercent: topScore > 0 ? Math.max(5, Math.min(100, Math.round(ratio * 100))) : 0,
       explanation: `${cause.summary} ${cause.explanation} Why it fits: ${fit}.`,
       matched: matchedTags,
-      safety: safetyFor(cause.safety || 'check').id,
+      safety: cause.safety || 'check',
     };
   });
 
@@ -410,6 +432,13 @@ function buildResults({ vehicle, tags, answeredIds, uncertain, forceNote, fallba
     }
     if (checks.length >= 5) break;
   }
+  if (checks.length === 0) {
+    checks.push({
+      title: 'Note when and how the symptom appears',
+      how: 'Write down when the problem happens, any sounds or smells, and whether any dashboard warning lights are on. This helps a mechanic reproduce it.',
+      forCause: 'General advice',
+    });
+  }
 
   // ---- questions for the mechanic ---------------------------------------
   const mechanicQuestions = [];
@@ -423,6 +452,12 @@ function buildResults({ vehicle, tags, answeredIds, uncertain, forceNote, fallba
       if (mechanicQuestions.length >= 6) break;
     }
     if (mechanicQuestions.length >= 6) break;
+  }
+  if (mechanicQuestions.length === 0) {
+    mechanicQuestions.push({
+      text: 'Can you inspect the car and check for fault codes related to my symptoms?',
+      forCause: 'General advice',
+    });
   }
 
   // ---- overall confidence ------------------------------------------------
@@ -480,7 +515,7 @@ function buildResults({ vehicle, tags, answeredIds, uncertain, forceNote, fallba
     limitedInfo,
     followUpAsked: answeredIds.size,
     safety: {
-      level: safety.level,
+      level: safety.id,
       label: safety.label,
       summary: safety.summary,
       reasons,
@@ -503,62 +538,81 @@ function followUpResponse(question, answeredIds) {
   };
 }
 
+/** Merge the latest main_symptom answer into the raw symptoms, replacing earlier picks. */
+function withAnsweredMainSymptom(input) {
+  const answers = Array.isArray(input.answers) ? input.answers : [];
+  const main = answers.find((a) => a && a.questionId === 'main_symptom');
+  if (!main) return input;
+  const chosenIds = asStringArray(main.optionIds);
+  const options = publicQuestion(QUESTION_BY_ID.get('main_symptom')).options;
+  const valid = options.filter((o) => chosenIds.includes(o.id)).map((o) => o.id).filter((id) => PRIMARY_SET.has(id));
+  if (chosenIds.length > 0 && valid.length === 0) {
+    // "other" / "unsure" explicitly chosen: no primary symptom.
+    const stripped = { ...input, symptoms: [] };
+    return stripped;
+  }
+  if (!Array.isArray(input.symptoms) || input.symptoms.length === 0) {
+    return { ...input, symptoms: valid };
+  }
+  return input;
+}
+
 /**
  * Main engine entry point. Returns either a follow-up question (when the
  * information is not yet enough) or a completed diagnostic report.
  */
-export function analyze(input) {
-  const { vehicle, tags, answeredIds, forceResults } = normalizeInput(input);
+export function analyze(rawInput) {
+  const input = withAnsweredMainSymptom(rawInput);
+  const { vehicle, tags, primarySymptoms, answeredIds, forceResults } = normalizeInput(input);
   const answeredCount = answeredIds.size;
-
-  // If a follow-up question was answered with an "other/unsure" option that
-  // produced no tags, remember the symptom that triggered the question so the
-  // engine does not fall back to "no symptom".
   const tagSet = new Set(tags);
-  let primaryPresent = PRIMARY_SYMPTOM_IDS.some((id) => tagSet.has(id));
+  const primaryPresent = primarySymptoms.length > 0;
   const canAsk = !forceResults && answeredCount < MAX_FOLLOWUPS;
 
-  // 1. No symptom at all: ask what the main problem is.
+  // 1. No symptom at all: ask what the main problem is (unless already answered).
   if (!primaryPresent && canAsk && !answeredIds.has('main_symptom')) {
     return followUpResponse(QUESTION_BY_ID.get('main_symptom'), answeredIds);
   }
 
-  // 2. Warning light reported without which light: ask which light first.
-  if (tagSet.has('warning_light') && !LIGHT_IDS.some((id) => tagSet.has(id)) && canAsk) {
+  // 2. Warning light reported without which light: ask which light.
+  if (
+    primaryPresent &&
+    tagSet.has('warning_light') &&
+    !LIGHT_IDS.some((id) => tagSet.has(id)) &&
+    canAsk
+  ) {
     const whichLight = findQuestion('missing', tagSet, answeredIds);
     if (whichLight) return followUpResponse(whichLight, answeredIds);
   }
 
   // 3. Rank and decide whether one answer is clear.
-  let { ranked, fallback } = rankCandidates(tags, vehicle.engineType);
-  let uncertain = isUncertain(ranked);
+  const { ranked, fallback } = rankCandidates(tags, vehicle.engineType);
+  const uncertain = isUncertain(ranked);
 
-  // Skip questions when the evidence already points clearly to one cause, or
-  // when nothing matches at all and there is no symptom to refine.
-  if (!uncertain && !forceResults && ranked.length > 0) {
-    return buildResults({ vehicle, tags, answeredIds, uncertain: false, fallback });
+  // Enough information already: return results without asking further questions.
+  if (primaryPresent && !uncertain && !forceResults && ranked.length > 0) {
+    return buildResults({ vehicle, tags, answeredIds, uncertain: false, fallback, noPrimary: false });
   }
 
   // 4. Ask the most useful missing detail / refinement question.
-  if (!forceResults && answeredCount < MAX_FOLLOWUPS) {
+  if (primaryPresent && canAsk) {
     const missingQuestion = findQuestion('missing', tagSet, answeredIds);
-    if (missingQuestion) {
-      return followUpResponse(missingQuestion, answeredIds);
-    }
-  }
-  if (!forceResults && answeredCount < MAX_FOLLOWUPS) {
+    if (missingQuestion) return followUpResponse(missingQuestion, answeredIds);
     const refineQuestion = findQuestion('refine', tagSet, answeredIds);
-    if (refineQuestion) {
-      return followUpResponse(refineQuestion, answeredIds);
-    }
+    if (refineQuestion) return followUpResponse(refineQuestion, answeredIds);
   }
 
   // 5. Out of questions (or user skipped): return best-effort results.
-  const forceNote = forceResults
-    ? 'Results were requested without answering every follow-up question. Treat them as an early, limited assessment.'
-    : answeredCount >= MAX_FOLLOWUPS
-      ? 'The follow-up questions are exhausted and more than one cause still fits. The causes above are the closest matches from the built-in database — treat them as a starting point for inspection.'
-      : undefined;
+  let forceNote;
+  if (!primaryPresent) {
+    forceNote = forceNote; // no primary symptom: handled by noPrimary note
+  } else if (forceResults) {
+    forceNote =
+      'Results were requested without answering every follow-up question. Treat them as an early, limited assessment.';
+  } else if (answeredCount >= MAX_FOLLOWUPS) {
+    forceNote =
+      'The follow-up questions are exhausted and more than one cause still fits. The causes above are the closest matches from the built-in database — treat them as a starting point for inspection.';
+  }
 
   return buildResults({
     vehicle,
@@ -567,6 +621,6 @@ export function analyze(input) {
     uncertain,
     forceNote,
     fallback,
-    noPrimary: !PRIMARY_SYMPTOM_IDS.some((id) => tagSet.has(id)),
+    noPrimary: !primaryPresent,
   });
 }
