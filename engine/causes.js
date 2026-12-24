@@ -512,7 +512,6 @@ export const CAUSES = [
       warning_light: 1,
       uphill: 2,
       idle: 1,
-      exhaust? : 0,
     },
     checks: [
       {
@@ -697,7 +696,6 @@ export const CAUSES = [
       overheat_at_speed: 3,
       overheat_in_traffic: 1,
       coolant_loss: 1,
-      warm_up_slow: 0,
     },
     checks: [
       {
@@ -1153,7 +1151,6 @@ export const CAUSES = [
       turn: 1,
       obs_only_low_speed: 1,
       vibration: 2,
-      wheel_whine: 0,
     },
     checks: [
       {
